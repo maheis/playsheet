@@ -45,6 +45,8 @@ class GameRecord {
     required this.playedAt,
     this.categoryId,
     this.crossedOut = false,
+    this.wizardBets = const {},
+    this.wizardTricks = const {},
   });
   final String id;
   final String? roundId;
@@ -55,6 +57,8 @@ class GameRecord {
   final DateTime playedAt;
   final String? categoryId;
   final bool crossedOut;
+  final Map<String, int> wizardBets;
+  final Map<String, int> wizardTricks;
 }
 
 class GameRound {
@@ -162,6 +166,13 @@ const gameBlocks = <GameBlockDefinition>[
     icon: Icons.grid_view_rounded,
     color: Color(0xFF8FDCBE),
   ),
+  GameBlockDefinition(
+    id: 'wizard',
+    name: 'Wizard',
+    description: 'Stiche ansagen, eintragen und Punkte berechnen.',
+    icon: Icons.auto_awesome_rounded,
+    color: Color(0xFF7E57C2),
+  ),
 ];
 
 const diceBlockCategories = <String>[
@@ -205,6 +216,21 @@ const kingdominoCategories = <String>[
   'kingdomino_black',
   'kingdomino_special',
 ];
+
+int wizardRoundCountForPlayerCount(int playerCount) {
+  switch (playerCount) {
+    case 3:
+      return 20;
+    case 4:
+      return 15;
+    case 5:
+      return 12;
+    case 6:
+      return 10;
+    default:
+      return 0;
+  }
+}
 
 const kingdominoCategoryColors = <String, Color>{
   'kingdomino_yellow': Color(0xFFFFF176),

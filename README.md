@@ -20,6 +20,7 @@ Ein digitaler und papierloser Spielblock, der die Verwaltung von Spielständen u
 - [ ] Schafkopf
 - [ ] Doppelkopf
 - [ ] Dorfromantik
+- [x] Wizard
 
 ## Tools
 

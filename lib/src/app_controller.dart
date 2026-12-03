@@ -426,7 +426,8 @@ class AppController extends ChangeNotifier {
       name: name,
       highWins: gameBlockId == 'ten_thousand' ||
               gameBlockId == 'dice_block' ||
-              gameBlockId == 'kingdomino'
+              gameBlockId == 'kingdomino' ||
+              gameBlockId == 'wizard'
           ? true
           : gameBlockId == 'damjagen'
               ? false
@@ -446,14 +447,16 @@ class AppController extends ChangeNotifier {
     final normalizedSession = session.gameBlockId == 'ten_thousand' ||
             session.gameBlockId == 'damjagen' ||
             session.gameBlockId == 'dice_block' ||
-            session.gameBlockId == 'kingdomino'
+            session.gameBlockId == 'kingdomino' ||
+            session.gameBlockId == 'wizard'
         ? GameSession(
             id: session.id,
             gameBlockId: session.gameBlockId,
             name: session.name,
             highWins: session.gameBlockId == 'ten_thousand' ||
                     session.gameBlockId == 'dice_block' ||
-                    session.gameBlockId == 'kingdomino'
+                    session.gameBlockId == 'kingdomino' ||
+                    session.gameBlockId == 'wizard'
                 ? true
                 : false,
             playerIds: session.playerIds,

@@ -526,7 +526,8 @@ class _GameSessionConfigPageState extends State<GameSessionConfigPage> {
               if (widget.block.id != 'ten_thousand' &&
                   widget.block.id != 'damjagen' &&
                   widget.block.id != 'dice_block' &&
-                  widget.block.id != 'kingdomino') ...[
+                  widget.block.id != 'kingdomino' &&
+                  widget.block.id != 'wizard') ...[
                 const SizedBox(height: 20),
                 Text('Gewinnart',
                     style: Theme.of(context).textTheme.titleMedium),
@@ -655,6 +656,15 @@ class _GameSessionConfigPageState extends State<GameSessionConfigPage> {
 
   Future<void> _closeConfiguration() async {
     if (closing) return;
+    if (widget.block.id == 'wizard' &&
+        (selectedPlayerIds.length < 3 || selectedPlayerIds.length > 6)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Wizard wird mit 3 bis 6 Spielern gespielt.'),
+        ),
+      );
+      return;
+    }
     closing = true;
     await _persistConfiguration();
     if (!mounted) return;
@@ -993,6 +1003,8 @@ class _SubroundTableState extends State<_SubroundTable> {
   final horizontalScrollController = ScrollController();
   final diceControllers = <String, TextEditingController>{};
   final kingdominoControllers = <String, TextEditingController>{};
+  final wizardBetControllers = <String, TextEditingController>{};
+  final wizardTrickControllers = <String, TextEditingController>{};
   final committedDraftPlayerIds = <String>{};
   final virginPlayers = <String>{};
   String? dealerAfterDraft;
@@ -1014,6 +1026,12 @@ class _SubroundTableState extends State<_SubroundTable> {
     for (final controller in kingdominoControllers.values) {
       controller.dispose();
     }
+    for (final controller in wizardBetControllers.values) {
+      controller.dispose();
+    }
+    for (final controller in wizardTrickControllers.values) {
+      controller.dispose();
+    }
     for (final focusNode in calculatorFocusNodes.values) {
       focusNode.dispose();
     }
@@ -1028,7 +1046,8 @@ class _SubroundTableState extends State<_SubroundTable> {
     if (!widget.round.completed &&
         widget.round.dealerPlayerId == null &&
         widget.round.gameBlockId != 'dice_block' &&
-        widget.round.gameBlockId != 'kingdomino') {
+        widget.round.gameBlockId != 'kingdomino' &&
+        widget.round.gameBlockId != 'wizard') {
       WidgetsBinding.instance.addPostFrameCallback((_) => _selectDealer());
     }
   }
@@ -1409,6 +1428,9 @@ class _SubroundTableState extends State<_SubroundTable> {
     }
     if (widget.round.gameBlockId == 'kingdomino') {
       return _buildKingdominoPage(context);
+    }
+    if (widget.round.gameBlockId == 'wizard') {
+      return _buildWizardPage(context);
     }
     return _GesturePage(
       onPinch: () => _showResultsZoom(totals),
@@ -2285,6 +2307,297 @@ class _SubroundTableState extends State<_SubroundTable> {
     if (lastMark == null) return;
     await widget.controller.deleteGame(lastMark.id);
     if (mounted) setState(() {});
+  }
+
+  int get _wizardRoundCount =>
+      wizardRoundCountForPlayerCount(widget.round.playerIds.length);
+
+  Widget _buildWizardPage(BuildContext context) {
+    final rounds = widget.controller.games
+        .where((game) =>
+            game.roundId == widget.round.id && game.gameBlockId == 'wizard')
+        .toList()
+      ..sort((first, second) => first.playedAt.compareTo(second.playedAt));
+    final totals = <String, int>{
+      for (final playerId in widget.round.playerIds)
+        playerId: rounds.fold<int>(
+          0,
+          (sum, round) => sum + (round.scores[playerId] ?? 0),
+        ),
+    };
+    final nextRoundNumber = rounds.length + 1;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.session.name)),
+      body: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Runde ${rounds.length} von $_wizardRoundCount',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    '${rounds.length}/$_wizardRoundCount',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Scrollbar(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(12),
+                  child: Scrollbar(
+                    notificationPredicate: (notification) =>
+                        notification.depth == 1,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(minWidth: constraints.maxWidth),
+                        child: Table(
+                          border: TableBorder(
+                            horizontalInside: BorderSide(
+                              color: Theme.of(context).dividerColor,
+                              width: .6,
+                            ),
+                            verticalInside: BorderSide(
+                              color: Theme.of(context).dividerColor,
+                              width: .6,
+                            ),
+                          ),
+                          defaultVerticalAlignment:
+                              TableCellVerticalAlignment.middle,
+                          defaultColumnWidth: const IntrinsicColumnWidth(),
+                          columnWidths: const {0: IntrinsicColumnWidth()},
+                          children: [
+                            TableRow(
+                              children: [
+                                _tableCell(context, const Text('Runde'),
+                                    bold: true),
+                                ...widget.round.playerIds.map(
+                                  (id) => _tableCell(
+                                    context,
+                                    Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _playerHeader(context, id, null),
+                                        Text(
+                                          '${totals[id] ?? 0} Pkt.',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            ...rounds.asMap().entries.map((entry) {
+                              final roundNumber = entry.key + 1;
+                              final round = entry.value;
+                              return TableRow(
+                                children: [
+                                  _tableCell(
+                                    context,
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text('$roundNumber'),
+                                        if (entry.key == rounds.length - 1)
+                                          IconButton(
+                                            tooltip: 'Letzte Runde löschen',
+                                            icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 18,
+                                            ),
+                                            onPressed: () =>
+                                                _confirmDeleteRound(
+                                                    context, round),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  ...widget.round.playerIds.map((id) {
+                                    final bet = round.wizardBets[id];
+                                    final tricks = round.wizardTricks[id];
+                                    final points = round.scores[id] ?? 0;
+                                    return _tableCell(
+                                      context,
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '${bet ?? '-'} / ${tricks ?? '-'}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          Text(
+                                            '$points Pkt.',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              );
+                            }),
+                            if (rounds.length < _wizardRoundCount)
+                              TableRow(
+                                children: [
+                                  _tableCell(
+                                    context,
+                                    IconButton(
+                                      tooltip:
+                                          'Runde $nextRoundNumber aufzeichnen',
+                                      icon: const Icon(Icons.add_rounded),
+                                      onPressed: () =>
+                                          _recordWizardRound(nextRoundNumber),
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  ...widget.round.playerIds.map((id) {
+                                    final betKey = '$nextRoundNumber:$id:bet';
+                                    final trickKey =
+                                        '$nextRoundNumber:$id:tricks';
+                                    final betController =
+                                        wizardBetControllers.putIfAbsent(
+                                      betKey,
+                                      () => TextEditingController(),
+                                    );
+                                    final trickController =
+                                        wizardTrickControllers.putIfAbsent(
+                                      trickKey,
+                                      () => TextEditingController(),
+                                    );
+                                    return _tableCell(
+                                      context,
+                                      SizedBox(
+                                        width: 92,
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            TextField(
+                                              controller: betController,
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              textAlign: TextAlign.center,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Tipp',
+                                                isDense: true,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            TextField(
+                                              controller: trickController,
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              textAlign: TextAlign.center,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Stiche',
+                                                isDense: true,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 6,
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _recordWizardRound(int roundNumber) async {
+    final bets = <String, int>{};
+    final tricks = <String, int>{};
+    for (final id in widget.round.playerIds) {
+      final bet = int.tryParse(
+        wizardBetControllers['$roundNumber:$id:bet']?.text.trim() ?? '',
+      );
+      final trick = int.tryParse(
+        wizardTrickControllers['$roundNumber:$id:tricks']?.text.trim() ?? '',
+      );
+      if (bet == null || trick == null || bet < 0 || trick < 0) {
+        _showWizardError('Bitte für jeden Spieler Tipp und Stiche eingeben.');
+        return;
+      }
+      if (bet > roundNumber || trick > roundNumber) {
+        _showWizardError(
+          'Werte dürfen in Runde $roundNumber nicht größer als $roundNumber sein.',
+        );
+        return;
+      }
+      bets[id] = bet;
+      tricks[id] = trick;
+    }
+    final trickSum = tricks.values.fold<int>(0, (sum, value) => sum + value);
+    if (trickSum != roundNumber) {
+      _showWizardError(
+        'Die tatsächlichen Stiche müssen zusammen $roundNumber ergeben.',
+      );
+      return;
+    }
+    final scores = <String, int>{
+      for (final id in widget.round.playerIds)
+        id: bets[id] == tricks[id]
+            ? 20 + (10 * tricks[id]!)
+            : -(10 * (bets[id]! - tricks[id]!).abs()),
+    };
+    await widget.controller.addGame(
+      GameRecord(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        roundId: widget.round.id,
+        sessionId: widget.session.id,
+        gameBlockId: 'wizard',
+        playerIds: widget.round.playerIds,
+        scores: scores,
+        playedAt: DateTime.now(),
+        wizardBets: bets,
+        wizardTricks: tricks,
+      ),
+    );
+    for (final entry in wizardBetControllers.entries
+        .where((entry) => entry.key.startsWith('$roundNumber:'))) {
+      entry.value.clear();
+    }
+    for (final entry in wizardTrickControllers.entries
+        .where((entry) => entry.key.startsWith('$roundNumber:'))) {
+      entry.value.clear();
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _showWizardError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   TableRow _headerRow(

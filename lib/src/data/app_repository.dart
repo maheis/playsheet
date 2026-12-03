@@ -55,6 +55,8 @@ class LocalAppRepository implements AppRepository {
         'playedAt': game.playedAt.toIso8601String(),
         'categoryId': game.categoryId,
         'crossedOut': game.crossedOut,
+        'wizardBets': game.wizardBets,
+        'wizardTricks': game.wizardTricks,
       };
 
   GameRecord _gameFromData(Map<String, dynamic> data) => GameRecord(
@@ -71,6 +73,12 @@ class LocalAppRepository implements AppRepository {
         playedAt: DateTime.parse(data['playedAt'] as String),
         categoryId: data['categoryId'] as String?,
         crossedOut: data['crossedOut'] as bool? ?? false,
+        wizardBets: Map<String, int>.from(
+          (data['wizardBets'] as Map<String, dynamic>?) ?? const {},
+        ),
+        wizardTricks: Map<String, int>.from(
+          (data['wizardTricks'] as Map<String, dynamic>?) ?? const {},
+        ),
       );
 
   Map<String, dynamic> _gameRoundData(GameRound round) => {
