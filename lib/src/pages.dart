@@ -513,14 +513,14 @@ class _GameSessionConfigPageState extends State<GameSessionConfigPage> {
               ),
               if (widget.block.id == 'damjagen') ...[
                 const SizedBox(height: 12),
-                TextField(
+                _CalculatorField(
                   controller: maxPoints,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => _persistConfiguration(),
+                  allowNegative: false,
                   decoration: const InputDecoration(
                     labelText: 'Maximalpunkte',
                     border: OutlineInputBorder(),
                   ),
+                  onChanged: (_) => _persistConfiguration(),
                 ),
               ],
               if (widget.block.id != 'ten_thousand' &&
@@ -1694,235 +1694,261 @@ class _SubroundTableState extends State<_SubroundTable> {
                   ) ??
                   0),
         );
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.session.name),
-        actions: [
-          if (!widget.round.completed)
+    int totalFor(String playerId) {
+      final savedTotal = categoryGames.fold<int>(
+        0,
+        (sum, game) => sum + (game.scores[playerId] ?? 0),
+      );
+      final draftTotal = diceBlockCategories.fold<int>(
+        0,
+        (sum, category) =>
+            sum +
+            (int.tryParse(
+                  diceControllers['$category:$playerId']?.text.trim() ?? '',
+                ) ??
+                0),
+      );
+      return savedTotal + draftTotal + (upperTotalFor(playerId) > 63 ? 35 : 0);
+    }
+
+    final totals = {
+      for (final playerId in widget.round.playerIds)
+        playerId: totalFor(playerId),
+    };
+    return _GesturePage(
+      onPinch: () => _showResultsZoom(totals),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.session.name),
+          actions: [
+            if (!widget.round.completed)
+              IconButton(
+                tooltip: 'Neue Runde',
+                icon: const Icon(Icons.add_circle_outline_rounded),
+                onPressed: _newRound,
+              ),
             IconButton(
-              tooltip: 'Neue Runde',
-              icon: const Icon(Icons.add_circle_outline_rounded),
-              onPressed: _newRound,
+              tooltip: 'Spielerreihenfolge ändern',
+              icon: const Icon(Icons.swap_vert_rounded),
+              onPressed: _reorderPlayers,
             ),
-          IconButton(
-            tooltip: 'Spielerreihenfolge ändern',
-            icon: const Icon(Icons.swap_vert_rounded),
-            onPressed: _reorderPlayers,
-          ),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth - 24),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Table(
-                  border: TableBorder.all(
-                    color: Theme.of(context).dividerColor,
-                    width: .6,
-                  ),
-                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                  defaultColumnWidth: const IntrinsicColumnWidth(),
-                  children: [
-                    TableRow(
-                      children: [
-                        _tableCell(context, const SizedBox.shrink()),
-                        ...widget.round.playerIds.map(
-                          (id) => _tableCell(
-                              context, _playerHeader(context, id, null)),
-                        ),
-                      ],
+          ],
+        ),
+        body: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints:
+                    BoxConstraints(minWidth: constraints.maxWidth - 24),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Table(
+                    border: TableBorder.all(
+                      color: Theme.of(context).dividerColor,
+                      width: .6,
                     ),
-                    for (final category in diceBlockCategories) ...[
-                      if (category == 'Dreierpasch')
-                        TableRow(
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .secondaryContainer,
-                            border: Border(
-                              top: BorderSide(
-                                color: Theme.of(context).colorScheme.primary,
-                                width: 2,
-                              ),
-                              bottom: BorderSide(
-                                color: Theme.of(context).colorScheme.primary,
-                                width: 3,
+                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                    defaultColumnWidth: const IntrinsicColumnWidth(),
+                    children: [
+                      TableRow(
+                        children: [
+                          _tableCell(context, const SizedBox.shrink()),
+                          ...widget.round.playerIds.map(
+                            (id) => _tableCell(
+                                context, _playerHeader(context, id, null)),
+                          ),
+                        ],
+                      ),
+                      for (final category in diceBlockCategories) ...[
+                        if (category == 'Dreierpasch')
+                          TableRow(
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .secondaryContainer,
+                              border: Border(
+                                top: BorderSide(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  width: 2,
+                                ),
+                                bottom: BorderSide(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  width: 3,
+                                ),
                               ),
                             ),
+                            children: [
+                              _tableCell(
+                                context,
+                                const Text(
+                                  'Bonus (über 63)',
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              ...widget.round.playerIds.map((playerId) {
+                                final bonus =
+                                    upperTotalFor(playerId) > 63 ? 35 : 0;
+                                return _tableCell(
+                                  context,
+                                  Text(
+                                    bonus == 0 ? '' : '$bonus',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                );
+                              }),
+                            ],
                           ),
+                        TableRow(
                           children: [
                             _tableCell(
                               context,
-                              const Text(
-                                'Bonus (über 63)',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(diceBlockCategoryIcons[category],
+                                      size: 20),
+                                  const SizedBox(width: 6),
+                                  Text(category),
+                                ],
                               ),
                             ),
                             ...widget.round.playerIds.map((playerId) {
-                              final bonus =
-                                  upperTotalFor(playerId) > 63 ? 35 : 0;
+                              final value =
+                                  completedScores[category]?[playerId];
+                              final crossedOut = crossedOutScores[category]
+                                      ?.contains(playerId) ??
+                                  false;
                               return _tableCell(
                                 context,
-                                Text(
-                                  bonus == 0 ? '' : '$bonus',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                GestureDetector(
+                                  onTap: crossedOut || value != null
+                                      ? () => _removeDiceScore(
+                                            category,
+                                            playerId,
+                                          )
+                                      : null,
+                                  onLongPress: crossedOut
+                                      ? null
+                                      : () => _crossOutDiceField(
+                                            category,
+                                            playerId,
+                                          ),
+                                  child: crossedOut
+                                      ? const Text(
+                                          '---',
+                                          style: TextStyle(
+                                            decoration:
+                                                TextDecoration.lineThrough,
+                                          ),
+                                        )
+                                      : value != null
+                                          ? _diceFixedScore(category) != null
+                                              ? const Checkbox(
+                                                  value: true,
+                                                  onChanged: null,
+                                                )
+                                              : Text(
+                                                  value.toString(),
+                                                  textAlign: TextAlign.center,
+                                                )
+                                          : _diceFixedScore(category) != null
+                                              ? Checkbox(
+                                                  value: false,
+                                                  onChanged: (checked) {
+                                                    if (checked == true) {
+                                                      _recordDiceFixedScore(
+                                                        category,
+                                                        playerId,
+                                                      );
+                                                    }
+                                                  },
+                                                )
+                                              : _scoreField(
+                                                  diceControllers,
+                                                  '$category:$playerId',
+                                                  onChanged: (value) =>
+                                                      _handleDiceInputChanged(
+                                                    category,
+                                                    playerId,
+                                                    value,
+                                                  ),
+                                                  onDismiss: () =>
+                                                      _recordDiceScore(
+                                                    category,
+                                                    playerId,
+                                                  ),
+                                                  onComplete: () =>
+                                                      _recordDiceScore(
+                                                    category,
+                                                    playerId,
+                                                  ),
+                                                  onNextEmpty: (_) {
+                                                    _recordDiceScore(
+                                                      category,
+                                                      playerId,
+                                                    );
+                                                    return null;
+                                                  },
+                                                ),
                                 ),
                               );
                             }),
                           ],
                         ),
+                      ],
                       TableRow(
+                        decoration: BoxDecoration(
+                          color:
+                              Theme.of(context).colorScheme.secondaryContainer,
+                          border: Border(
+                            top: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 2,
+                            ),
+                            bottom: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 3,
+                            ),
+                          ),
+                        ),
                         children: [
                           _tableCell(
                             context,
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(diceBlockCategoryIcons[category],
-                                    size: 20),
+                                IconButton(
+                                  tooltip: 'Ergebnisse vergrößern',
+                                  icon: const Icon(Icons.zoom_in_rounded),
+                                  onPressed: () => _showResultsZoom(totals),
+                                  padding: EdgeInsets.zero,
+                                ),
                                 const SizedBox(width: 6),
-                                Text(category),
+                                const Text('Summe'),
                               ],
                             ),
+                            bold: true,
                           ),
                           ...widget.round.playerIds.map((playerId) {
-                            final value = completedScores[category]?[playerId];
-                            final crossedOut = crossedOutScores[category]
-                                    ?.contains(playerId) ??
-                                false;
                             return _tableCell(
                               context,
-                              GestureDetector(
-                                onTap: crossedOut || value != null
-                                    ? () => _removeDiceScore(
-                                          category,
-                                          playerId,
-                                        )
-                                    : null,
-                                onLongPress: crossedOut
-                                    ? null
-                                    : () => _crossOutDiceField(
-                                          category,
-                                          playerId,
-                                        ),
-                                child: crossedOut
-                                    ? const Text(
-                                        '---',
-                                        style: TextStyle(
-                                          decoration:
-                                              TextDecoration.lineThrough,
-                                        ),
-                                      )
-                                    : value != null
-                                        ? _diceFixedScore(category) != null
-                                            ? const Checkbox(
-                                                value: true,
-                                                onChanged: null,
-                                              )
-                                            : Text(
-                                                value.toString(),
-                                                textAlign: TextAlign.center,
-                                              )
-                                        : _diceFixedScore(category) != null
-                                            ? Checkbox(
-                                                value: false,
-                                                onChanged: (checked) {
-                                                  if (checked == true) {
-                                                    _recordDiceFixedScore(
-                                                      category,
-                                                      playerId,
-                                                    );
-                                                  }
-                                                },
-                                              )
-                                            : _scoreField(
-                                                diceControllers,
-                                                '$category:$playerId',
-                                                onChanged: (value) =>
-                                                    _handleDiceInputChanged(
-                                                  category,
-                                                  playerId,
-                                                  value,
-                                                ),
-                                                onDismiss: () =>
-                                                    _recordDiceScore(
-                                                  category,
-                                                  playerId,
-                                                ),
-                                                onComplete: () =>
-                                                    _recordDiceScore(
-                                                  category,
-                                                  playerId,
-                                                ),
-                                                onNextEmpty: (_) {
-                                                  _recordDiceScore(
-                                                    category,
-                                                    playerId,
-                                                  );
-                                                  return null;
-                                                },
-                                              ),
+                              Text(
+                                '${totals[playerId] ?? 0}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             );
                           }),
                         ],
                       ),
                     ],
-                    TableRow(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        border: Border(
-                          top: BorderSide(
-                            color: Theme.of(context).colorScheme.primary,
-                            width: 2,
-                          ),
-                          bottom: BorderSide(
-                            color: Theme.of(context).colorScheme.primary,
-                            width: 3,
-                          ),
-                        ),
-                      ),
-                      children: [
-                        _tableCell(context, const Text('Summe'), bold: true),
-                        ...widget.round.playerIds.map((playerId) {
-                          final savedTotal = categoryGames.fold<int>(
-                            0,
-                            (sum, game) => sum + (game.scores[playerId] ?? 0),
-                          );
-                          final draftTotal = diceBlockCategories.fold<int>(
-                            0,
-                            (sum, category) =>
-                                sum +
-                                (int.tryParse(
-                                      diceControllers['$category:$playerId']
-                                              ?.text
-                                              .trim() ??
-                                          '',
-                                    ) ??
-                                    0),
-                          );
-                          final bonus = upperTotalFor(playerId) > 63 ? 35 : 0;
-                          return _tableCell(
-                            context,
-                            Text(
-                              '${savedTotal + draftTotal + bonus}',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -2063,7 +2089,23 @@ class _SubroundTableState extends State<_SubroundTable> {
                           ),
                         ),
                         children: [
-                          _tableCell(context, const Text('Summe'), bold: true),
+                          _tableCell(
+                            context,
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Ergebnisse vergrößern',
+                                  icon: const Icon(Icons.zoom_in_rounded),
+                                  onPressed: () => _showResultsZoom(totals),
+                                  padding: EdgeInsets.zero,
+                                ),
+                                const SizedBox(width: 6),
+                                const Text('Summe'),
+                              ],
+                            ),
+                            bold: true,
+                          ),
                           ...widget.round.playerIds.map(
                             (playerId) => _tableCell(
                               context,
@@ -2341,6 +2383,11 @@ class _SubroundTableState extends State<_SubroundTable> {
           title: Text(widget.session.name),
           actions: [
             IconButton(
+              tooltip: 'Spielerreihenfolge ändern',
+              icon: const Icon(Icons.swap_vert_rounded),
+              onPressed: _reorderPlayers,
+            ),
+            IconButton(
               tooltip: 'Ergebnisse vergrößern',
               icon: const Icon(Icons.zoom_in_rounded),
               onPressed: () => _showResultsZoom(totals),
@@ -2514,16 +2561,6 @@ class _SubroundTableState extends State<_SubroundTable> {
                                       final betKey = '$nextRoundNumber:$id:bet';
                                       final trickKey =
                                           '$nextRoundNumber:$id:tricks';
-                                      final betController =
-                                          wizardBetControllers.putIfAbsent(
-                                        betKey,
-                                        () => TextEditingController(),
-                                      );
-                                      final trickController =
-                                          wizardTrickControllers.putIfAbsent(
-                                        trickKey,
-                                        () => TextEditingController(),
-                                      );
                                       final betCommitted = allBetsCommitted;
                                       final trickCommitted =
                                           committedWizardTricks
@@ -2537,34 +2574,22 @@ class _SubroundTableState extends State<_SubroundTable> {
                                             children: [
                                               SizedBox(
                                                 width: 52,
-                                                child: TextField(
-                                                  controller: betController,
+                                                child: _scoreField(
+                                                  wizardBetControllers,
+                                                  betKey,
                                                   enabled: !betCommitted,
-                                                  keyboardType:
-                                                      TextInputType.number,
-                                                  textAlign: TextAlign.center,
-                                                  decoration:
-                                                      const InputDecoration(
-                                                    labelText: 'Tipp',
-                                                    isDense: true,
-                                                  ),
+                                                  allowNegative: false,
                                                 ),
                                               ),
                                               const SizedBox(height: 6),
                                               if (betCommitted)
                                                 SizedBox(
                                                   width: 52,
-                                                  child: TextField(
-                                                    controller: trickController,
+                                                  child: _scoreField(
+                                                    wizardTrickControllers,
+                                                    trickKey,
                                                     enabled: !trickCommitted,
-                                                    keyboardType:
-                                                        TextInputType.number,
-                                                    textAlign: TextAlign.center,
-                                                    decoration:
-                                                        const InputDecoration(
-                                                      labelText: 'Stiche',
-                                                      isDense: true,
-                                                    ),
+                                                    allowNegative: false,
                                                   ),
                                                 ),
                                             ],
@@ -3076,6 +3101,7 @@ class _SubroundTableState extends State<_SubroundTable> {
     Color? highlightColor,
     bool emptyAsZero = false,
     bool enabled = true,
+    bool? allowNegative,
     ValueChanged<String>? onChanged,
     VoidCallback? onDismiss,
     VoidCallback? onCommit,
@@ -3103,8 +3129,9 @@ class _SubroundTableState extends State<_SubroundTable> {
       highlightColor: highlightColor,
       emptyAsZero: emptyAsZero,
       onOpenChanged: (open) => calculatorOpeners[key] = open,
-      allowNegative: widget.session.gameBlockId != 'ten_thousand' &&
-          widget.session.gameBlockId != 'kingdomino',
+      allowNegative: allowNegative ??
+          (widget.session.gameBlockId != 'ten_thousand' &&
+              widget.session.gameBlockId != 'kingdomino'),
       enabled: enabled,
       onChanged: onChanged,
       onDismiss: onDismiss,
@@ -3560,9 +3587,9 @@ class _NewGamePageState extends State<NewGamePage> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
-              TextField(
+              _CalculatorField(
                 controller: targetController,
-                keyboardType: TextInputType.number,
+                allowNegative: false,
                 decoration: const InputDecoration(
                   labelText: 'Zielpunktzahl',
                   border: OutlineInputBorder(),
@@ -3939,6 +3966,7 @@ class _CalculatorField extends StatefulWidget {
   const _CalculatorField({
     required this.controller,
     this.focusNode,
+    this.decoration,
     this.highlightColor,
     this.emptyAsZero = false,
     this.onOpenChanged,
@@ -3953,6 +3981,7 @@ class _CalculatorField extends StatefulWidget {
 
   final TextEditingController controller;
   final FocusNode? focusNode;
+  final InputDecoration? decoration;
   final Color? highlightColor;
   final bool emptyAsZero;
   final ValueChanged<VoidCallback>? onOpenChanged;
@@ -4170,13 +4199,16 @@ class _CalculatorFieldState extends State<_CalculatorField> {
         showCursor: false,
         textAlign: TextAlign.center,
         onTap: widget.enabled ? _openCalculator : null,
-        decoration: InputDecoration(
-          isDense: true,
-          border: InputBorder.none,
-          filled: calculatorOpen,
-          fillColor: widget.highlightColor?.withValues(alpha: .22) ??
-              Theme.of(context).colorScheme.secondaryContainer,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: (widget.decoration ?? const InputDecoration()).copyWith(
+          isDense: widget.decoration?.isDense ?? true,
+          border: widget.decoration?.border ?? InputBorder.none,
+          filled: calculatorOpen || widget.decoration?.filled == true,
+          fillColor: calculatorOpen
+              ? widget.highlightColor?.withValues(alpha: .22) ??
+                  Theme.of(context).colorScheme.secondaryContainer
+              : widget.decoration?.fillColor,
+          contentPadding: widget.decoration?.contentPadding ??
+              const EdgeInsets.symmetric(vertical: 8),
         ),
       );
 }
