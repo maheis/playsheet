@@ -2387,11 +2387,6 @@ class _SubroundTableState extends State<_SubroundTable> {
               icon: const Icon(Icons.swap_vert_rounded),
               onPressed: _reorderPlayers,
             ),
-            IconButton(
-              tooltip: 'Ergebnisse vergrößern',
-              icon: const Icon(Icons.zoom_in_rounded),
-              onPressed: () => _showResultsZoom(totals),
-            ),
           ],
         ),
         body: LayoutBuilder(
@@ -2449,87 +2444,54 @@ class _SubroundTableState extends State<_SubroundTable> {
                                   ...widget.round.playerIds.map(
                                     (id) => _tableCell(
                                       context,
-                                      Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          _playerHeader(context, id, null),
-                                          Text(
-                                            '${totals[id] ?? 0}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelMedium
-                                                ?.copyWith(
-                                                  color: (totals[id] ?? 0) >= 0
-                                                      ? Colors.green.shade700
-                                                      : Colors.red.shade700,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
+                                      _playerHeader(context, id, null),
                                     ),
                                   ),
                                 ],
                               ),
-                              ...rounds.asMap().entries.map((entry) {
-                                final roundNumber = entry.key + 1;
-                                final round = entry.value;
-                                return TableRow(
-                                  children: [
-                                    _tableCell(
-                                      context,
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text('$roundNumber'),
-                                          if (entry.key == rounds.length - 1)
-                                            IconButton(
-                                              tooltip: 'Letzte Runde löschen',
-                                              icon: const Icon(
-                                                Icons.delete_outline_rounded,
-                                                size: 18,
-                                              ),
-                                              onPressed: () =>
-                                                  _confirmDeleteRound(
-                                                      context, round),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    ...widget.round.playerIds.map((id) {
-                                      final bet = round.wizardBets[id];
-                                      final tricks = round.wizardTricks[id];
-                                      final points = round.scores[id] ?? 0;
-                                      return _tableCell(
-                                        context,
-                                        Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              '${bet ?? '-'} / ${tricks ?? '-'}',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            Text(
-                                              '$points',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall
-                                                  ?.copyWith(
-                                                    color: points >= 0
-                                                        ? Colors.green.shade700
-                                                        : Colors.red.shade700,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                            ),
-                                          ],
+                              TableRow(
+                                children: [
+                                  _tableCell(
+                                    context,
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          tooltip: 'Ergebnisse vergrößern',
+                                          icon: const Icon(
+                                            Icons.zoom_in_rounded,
+                                          ),
+                                          onPressed: () =>
+                                              _showResultsZoom(totals),
+                                          padding: EdgeInsets.zero,
                                         ),
-                                      );
-                                    }),
-                                  ],
-                                );
-                              }),
+                                        const SizedBox(width: 6),
+                                        const Text('Σ'),
+                                      ],
+                                    ),
+                                    bold: true,
+                                  ),
+                                  ...widget.round.playerIds.map((id) {
+                                    final value = totals[id] ?? 0;
+                                    return _tableCell(
+                                      context,
+                                      Text(
+                                        '$value',
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              color: value >= 0
+                                                  ? Colors.green.shade700
+                                                  : Colors.red.shade700,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
                               if (rounds.length < _wizardRoundCount)
                                 TableRow(
                                   children: [
@@ -2603,6 +2565,69 @@ class _SubroundTableState extends State<_SubroundTable> {
                                     }),
                                   ],
                                 ),
+                              ...rounds.reversed.toList().asMap().entries.map(
+                                (entry) {
+                                  final roundNumber = rounds.length - entry.key;
+                                  final round = entry.value;
+                                  return TableRow(
+                                    children: [
+                                      _tableCell(
+                                        context,
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text('$roundNumber'),
+                                            if (entry.key == 0)
+                                              IconButton(
+                                                tooltip: 'Letzte Runde löschen',
+                                                icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  size: 18,
+                                                ),
+                                                onPressed: () =>
+                                                    _confirmDeleteRound(
+                                                        context, round),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      ...widget.round.playerIds.map((id) {
+                                        final bet = round.wizardBets[id];
+                                        final tricks = round.wizardTricks[id];
+                                        final points = round.scores[id] ?? 0;
+                                        return _tableCell(
+                                          context,
+                                          Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                '${bet ?? '-'} / ${tricks ?? '-'}',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              Text(
+                                                '$points',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.copyWith(
+                                                      color: points >= 0
+                                                          ? Colors
+                                                              .green.shade700
+                                                          : Colors.red.shade700,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }),
+                                    ],
+                                  );
+                                },
+                              ),
                             ],
                           ),
                         ),
