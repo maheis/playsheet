@@ -1005,6 +1005,8 @@ class _SubroundTableState extends State<_SubroundTable> {
   final kingdominoControllers = <String, TextEditingController>{};
   final wizardBetControllers = <String, TextEditingController>{};
   final wizardTrickControllers = <String, TextEditingController>{};
+  final committedWizardBets = <String>{};
+  final committedWizardTricks = <String>{};
   final committedDraftPlayerIds = <String>{};
   final virginPlayers = <String>{};
   String? dealerAfterDraft;
@@ -2458,13 +2460,7 @@ class _SubroundTableState extends State<_SubroundTable> {
                                 children: [
                                   _tableCell(
                                     context,
-                                    IconButton(
-                                      tooltip:
-                                          'Runde $nextRoundNumber aufzeichnen',
-                                      icon: const Icon(Icons.add_rounded),
-                                      onPressed: () =>
-                                          _recordWizardRound(nextRoundNumber),
-                                    ),
+                                    Text('$nextRoundNumber'),
                                     padding: EdgeInsets.zero,
                                   ),
                                   ...widget.round.playerIds.map((id) {
@@ -2481,6 +2477,10 @@ class _SubroundTableState extends State<_SubroundTable> {
                                       trickKey,
                                       () => TextEditingController(),
                                     );
+                                    final betCommitted =
+                                        committedWizardBets.contains(betKey);
+                                    final trickCommitted = committedWizardTricks
+                                        .contains(trickKey);
                                     return _tableCell(
                                       context,
                                       SizedBox(
@@ -2488,27 +2488,83 @@ class _SubroundTableState extends State<_SubroundTable> {
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            TextField(
-                                              controller: betController,
-                                              keyboardType:
-                                                  TextInputType.number,
-                                              textAlign: TextAlign.center,
-                                              decoration: const InputDecoration(
-                                                labelText: 'Tipp',
-                                                isDense: true,
-                                              ),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                SizedBox(
+                                                  width: 52,
+                                                  child: TextField(
+                                                    controller: betController,
+                                                    enabled: !betCommitted,
+                                                    keyboardType:
+                                                        TextInputType.number,
+                                                    textAlign: TextAlign.center,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                      labelText: 'Tipp',
+                                                      isDense: true,
+                                                    ),
+                                                  ),
+                                                ),
+                                                IconButton(
+                                                  tooltip: betCommitted
+                                                      ? 'Tipp festgeschrieben'
+                                                      : 'Tipp festschreiben',
+                                                  icon: Icon(
+                                                    betCommitted
+                                                        ? Icons.check_rounded
+                                                        : Icons.add_rounded,
+                                                  ),
+                                                  onPressed: betCommitted
+                                                      ? null
+                                                      : () => _commitWizardBet(
+                                                            nextRoundNumber,
+                                                            id,
+                                                          ),
+                                                ),
+                                              ],
                                             ),
                                             const SizedBox(height: 6),
-                                            TextField(
-                                              controller: trickController,
-                                              keyboardType:
-                                                  TextInputType.number,
-                                              textAlign: TextAlign.center,
-                                              decoration: const InputDecoration(
-                                                labelText: 'Stiche',
-                                                isDense: true,
+                                            if (betCommitted)
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  SizedBox(
+                                                    width: 52,
+                                                    child: TextField(
+                                                      controller:
+                                                          trickController,
+                                                      enabled: !trickCommitted,
+                                                      keyboardType:
+                                                          TextInputType.number,
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        labelText: 'Stiche',
+                                                        isDense: true,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  IconButton(
+                                                    tooltip: trickCommitted
+                                                        ? 'Stiche festgeschrieben'
+                                                        : 'Stiche festschreiben',
+                                                    icon: Icon(
+                                                      trickCommitted
+                                                          ? Icons.check_rounded
+                                                          : Icons.add_rounded,
+                                                    ),
+                                                    onPressed: trickCommitted
+                                                        ? null
+                                                        : () =>
+                                                            _commitWizardTrick(
+                                                              nextRoundNumber,
+                                                              id,
+                                                            ),
+                                                  ),
+                                                ],
                                               ),
-                                            ),
                                           ],
                                         ),
                                       ),
@@ -2534,31 +2590,62 @@ class _SubroundTableState extends State<_SubroundTable> {
     );
   }
 
+  void _commitWizardBet(int roundNumber, String playerId) {
+    final bet = int.tryParse(
+      wizardBetControllers['$roundNumber:$playerId:bet']?.text.trim() ?? '',
+    );
+    if (bet == null || bet < 0) {
+      _showWizardError('Bitte einen gültigen Tipp eingeben.');
+      return;
+    }
+    if (bet > roundNumber) {
+      _showWizardError(
+        'Der Tipp darf in Runde $roundNumber nicht größer als $roundNumber sein.',
+      );
+      return;
+    }
+    setState(() {
+      committedWizardBets.add('$roundNumber:$playerId:bet');
+    });
+  }
+
+  Future<void> _commitWizardTrick(int roundNumber, String playerId) async {
+    final trick = int.tryParse(
+      wizardTrickControllers['$roundNumber:$playerId:tricks']?.text.trim() ??
+          '',
+    );
+    if (trick == null || trick < 0) {
+      _showWizardError('Bitte eine gültige Anzahl Stiche eingeben.');
+      return;
+    }
+    setState(() {
+      committedWizardTricks.add('$roundNumber:$playerId:tricks');
+    });
+
+    final allTricksCommitted = widget.round.playerIds.every(
+      (id) => committedWizardTricks.contains('$roundNumber:$id:tricks'),
+    );
+    if (!allTricksCommitted) return;
+
+    await _recordWizardRound(roundNumber);
+  }
+
   Future<void> _recordWizardRound(int roundNumber) async {
     final bets = <String, int>{};
     final tricks = <String, int>{};
     for (final id in widget.round.playerIds) {
-      final bet = int.tryParse(
-        wizardBetControllers['$roundNumber:$id:bet']?.text.trim() ?? '',
+      bets[id] = int.parse(
+        wizardBetControllers['$roundNumber:$id:bet']!.text.trim(),
       );
-      final trick = int.tryParse(
-        wizardTrickControllers['$roundNumber:$id:tricks']?.text.trim() ?? '',
+      tricks[id] = int.parse(
+        wizardTrickControllers['$roundNumber:$id:tricks']!.text.trim(),
       );
-      if (bet == null || trick == null || bet < 0 || trick < 0) {
-        _showWizardError('Bitte für jeden Spieler Tipp und Stiche eingeben.');
-        return;
-      }
-      if (bet > roundNumber || trick > roundNumber) {
-        _showWizardError(
-          'Werte dürfen in Runde $roundNumber nicht größer als $roundNumber sein.',
-        );
-        return;
-      }
-      bets[id] = bet;
-      tricks[id] = trick;
     }
     final trickSum = tricks.values.fold<int>(0, (sum, value) => sum + value);
     if (trickSum != roundNumber) {
+      setState(() {
+        committedWizardTricks.clear();
+      });
       _showWizardError(
         'Die tatsächlichen Stiche müssen zusammen $roundNumber ergeben.',
       );
@@ -2583,14 +2670,19 @@ class _SubroundTableState extends State<_SubroundTable> {
         wizardTricks: tricks,
       ),
     );
-    for (final entry in wizardBetControllers.entries
-        .where((entry) => entry.key.startsWith('$roundNumber:'))) {
-      entry.value.clear();
-    }
-    for (final entry in wizardTrickControllers.entries
-        .where((entry) => entry.key.startsWith('$roundNumber:'))) {
-      entry.value.clear();
-    }
+    setState(() {
+      for (final entry in wizardBetControllers.entries
+          .where((entry) => entry.key.startsWith('$roundNumber:'))) {
+        entry.value.clear();
+      }
+      for (final entry in wizardTrickControllers.entries
+          .where((entry) => entry.key.startsWith('$roundNumber:'))) {
+        entry.value.clear();
+      }
+      committedWizardBets.removeWhere((key) => key.startsWith('$roundNumber:'));
+      committedWizardTricks
+          .removeWhere((key) => key.startsWith('$roundNumber:'));
+    });
     if (mounted) setState(() {});
   }
 
