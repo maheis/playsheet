@@ -1870,6 +1870,10 @@ class _SubroundTableState extends State<_SubroundTable> {
                                               : _scoreField(
                                                   diceControllers,
                                                   '$category:$playerId',
+                                                  highlightColor:
+                                                      _playerPrimaryColor(
+                                                    playerId,
+                                                  ),
                                                   onChanged: (value) =>
                                                       _handleDiceInputChanged(
                                                     category,
@@ -2057,6 +2061,8 @@ class _SubroundTableState extends State<_SubroundTable> {
                                           : _scoreField(
                                               kingdominoControllers,
                                               '$category:$playerId',
+                                              highlightColor:
+                                                  _playerPrimaryColor(playerId),
                                               onChanged: (_) => setState(() {}),
                                               onComplete: () =>
                                                   _recordKingdominoScore(
@@ -2539,6 +2545,8 @@ class _SubroundTableState extends State<_SubroundTable> {
                                                 child: _scoreField(
                                                   wizardBetControllers,
                                                   betKey,
+                                                  highlightColor:
+                                                      _playerPrimaryColor(id),
                                                   enabled: !betCommitted,
                                                   allowNegative: false,
                                                 ),
@@ -2550,6 +2558,8 @@ class _SubroundTableState extends State<_SubroundTable> {
                                                   child: _scoreField(
                                                     wizardTrickControllers,
                                                     trickKey,
+                                                    highlightColor:
+                                                        _playerPrimaryColor(id),
                                                     enabled: !trickCommitted,
                                                     allowNegative: false,
                                                   ),
@@ -3345,6 +3355,7 @@ class _SubroundTableState extends State<_SubroundTable> {
                   _scoreField(
                     draftControllers,
                     id,
+                    highlightColor: _playerPrimaryColor(id),
                     enabled: !virginPlayers.contains(id) &&
                         throughMarchPlayer == null,
                     onChanged: (_) => setState(() {}),
@@ -4704,6 +4715,9 @@ class _ScoreboardPageState extends State<ScoreboardPage> {
                             id,
                             TextEditingController.new,
                           ),
+                          highlightColor: player.primaryColorValue == null
+                              ? null
+                              : Color(player.primaryColorValue!),
                           onChanged: (value) =>
                               scores[id] = int.tryParse(value) ?? 0,
                         ),
