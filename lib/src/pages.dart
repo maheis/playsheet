@@ -2612,31 +2612,34 @@ class _SubroundTableState extends State<_SubroundTable> {
   }
 
   Future<void> _commitAllWizardTricks(int roundNumber) async {
+    final tricks = <String, int>{};
     for (final id in widget.round.playerIds) {
-      final playerText =
+      final text =
           wizardTrickControllers['$roundNumber:$id:tricks']?.text.trim() ?? '';
-      final playerTricks = int.tryParse(playerText);
-      if (playerTricks == roundNumber) {
-        for (final otherId in widget.round.playerIds) {
-          if (otherId == id) continue;
-          final otherKey = '$roundNumber:$otherId:tricks';
-          final otherController = wizardTrickControllers[otherKey];
-          if (otherController != null && otherController.text.trim().isEmpty) {
-            otherController.text = '0';
-          }
-        }
-        break;
+      if (text.isEmpty) {
+        tricks[id] = 0;
+        continue;
       }
-    }
-
-    for (final id in widget.round.playerIds) {
-      final trick = int.tryParse(
-        wizardTrickControllers['$roundNumber:$id:tricks']?.text.trim() ?? '',
-      );
+      final trick = int.tryParse(text);
       if (trick == null || trick < 0) {
-        _showWizardError('Bitte für jeden Spieler Stiche eingeben.');
+        _showWizardError('Bitte gültige Stichzahlen eingeben.');
         return;
       }
+      if (trick > roundNumber) {
+        _showWizardError(
+          'Die maximale Anzahl Stiche in Runde $roundNumber ist $roundNumber.',
+        );
+        return;
+      }
+      tricks[id] = trick;
+    }
+
+    final trickSum = tricks.values.fold<int>(0, (sum, value) => sum + value);
+    if (trickSum != roundNumber) {
+      _showWizardError(
+        'Die tatsächlichen Stiche müssen zusammen $roundNumber ergeben.',
+      );
+      return;
     }
 
     setState(() {
@@ -2654,9 +2657,9 @@ class _SubroundTableState extends State<_SubroundTable> {
       bets[id] = int.parse(
         wizardBetControllers['$roundNumber:$id:bet']!.text.trim(),
       );
-      tricks[id] = int.parse(
-        wizardTrickControllers['$roundNumber:$id:tricks']!.text.trim(),
-      );
+      final trickText =
+          wizardTrickControllers['$roundNumber:$id:tricks']?.text.trim() ?? '';
+      tricks[id] = trickText.isEmpty ? 0 : int.parse(trickText);
     }
     final trickSum = tricks.values.fold<int>(0, (sum, value) => sum + value);
     if (trickSum != roundNumber) {
