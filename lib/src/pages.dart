@@ -1048,8 +1048,7 @@ class _SubroundTableState extends State<_SubroundTable> {
     if (!widget.round.completed &&
         widget.round.dealerPlayerId == null &&
         widget.round.gameBlockId != 'dice_block' &&
-        widget.round.gameBlockId != 'kingdomino' &&
-        widget.round.gameBlockId != 'wizard') {
+        widget.round.gameBlockId != 'kingdomino') {
       WidgetsBinding.instance.addPostFrameCallback((_) => _selectDealer());
     }
   }
@@ -1243,6 +1242,16 @@ class _SubroundTableState extends State<_SubroundTable> {
       widget.controller.playerById(id)?.name.isNotEmpty == true
           ? widget.controller.playerById(id)!.name
           : 'Unbekannt';
+
+  String? _wizardDealerId(List<GameRecord> rounds) {
+    final round = _currentRound;
+    if (round.dealerOverridePlayerId != null) {
+      return round.dealerOverridePlayerId;
+    }
+    if (round.dealerPlayerId != null) return round.dealerPlayerId;
+    if (widget.round.playerIds.isEmpty) return null;
+    return widget.round.playerIds.first;
+  }
 
   String? get _firstDealer => widget.controller.gameRounds
       .firstWhere(
@@ -2453,7 +2462,7 @@ class _SubroundTableState extends State<_SubroundTable> {
                                       _playerHeader(
                                         context,
                                         id,
-                                        _dealerForDraft(rounds),
+                                        _wizardDealerId(rounds),
                                       ),
                                     ),
                                   ),
@@ -2552,6 +2561,7 @@ class _SubroundTableState extends State<_SubroundTable> {
                                                   highlightColor:
                                                       _playerPrimaryColor(id),
                                                   enabled: !betCommitted,
+                                                  emptyAsZero: true,
                                                   allowNegative: false,
                                                   onComplete: () =>
                                                       _commitAllWizardBets(
@@ -2575,6 +2585,7 @@ class _SubroundTableState extends State<_SubroundTable> {
                                                     highlightColor:
                                                         _playerPrimaryColor(id),
                                                     enabled: !trickCommitted,
+                                                    emptyAsZero: true,
                                                     allowNegative: false,
                                                     onComplete: () => unawaited(
                                                       _commitAllWizardTricks(
@@ -2680,9 +2691,9 @@ class _SubroundTableState extends State<_SubroundTable> {
 
   void _commitAllWizardBets(int roundNumber) {
     for (final id in widget.round.playerIds) {
-      final bet = int.tryParse(
-        wizardBetControllers['$roundNumber:$id:bet']?.text.trim() ?? '',
-      );
+      final text =
+          wizardBetControllers['$roundNumber:$id:bet']?.text.trim() ?? '';
+      final bet = text.isEmpty ? 0 : int.tryParse(text);
       if (bet == null || bet < 0) {
         _showWizardError(
             'Bitte für jeden Spieler einen gültigen Tipp eingeben.');
@@ -2863,6 +2874,7 @@ class _SubroundTableState extends State<_SubroundTable> {
                     : null,
               ),
               child: CircleAvatar(
+                key: isDealer ? ValueKey('dealer-$id') : null,
                 radius: 18,
                 backgroundColor: primary,
                 child: Text(

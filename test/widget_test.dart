@@ -75,6 +75,21 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    if (find.text('Wer ist dran?').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Übernehmen'));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byKey(const ValueKey('dealer-1')), findsOneWidget);
+
+    final betFields = find.byType(TextField);
+    expect(betFields, findsNWidgets(3));
+    await tester.tap(betFields.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add_circle_outline_rounded).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNWidgets(6));
+
     final nextRoundY = tester.getTopLeft(find.text('3')).dy;
     final latestRoundY = tester.getTopLeft(find.text('2')).dy;
     final oldestRoundY = tester.getTopLeft(find.text('1')).dy;
