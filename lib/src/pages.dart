@@ -2450,7 +2450,11 @@ class _SubroundTableState extends State<_SubroundTable> {
                                   ...widget.round.playerIds.map(
                                     (id) => _tableCell(
                                       context,
-                                      _playerHeader(context, id, null),
+                                      _playerHeader(
+                                        context,
+                                        id,
+                                        _dealerForDraft(rounds),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -2549,6 +2553,16 @@ class _SubroundTableState extends State<_SubroundTable> {
                                                       _playerPrimaryColor(id),
                                                   enabled: !betCommitted,
                                                   allowNegative: false,
+                                                  onComplete: () =>
+                                                      _commitAllWizardBets(
+                                                    nextRoundNumber,
+                                                  ),
+                                                  onNextEmpty: (_) =>
+                                                      _focusNextWizardField(
+                                                    nextRoundNumber,
+                                                    'bet',
+                                                    id,
+                                                  ),
                                                 ),
                                               ),
                                               const SizedBox(height: 6),
@@ -2562,6 +2576,17 @@ class _SubroundTableState extends State<_SubroundTable> {
                                                         _playerPrimaryColor(id),
                                                     enabled: !trickCommitted,
                                                     allowNegative: false,
+                                                    onComplete: () => unawaited(
+                                                      _commitAllWizardTricks(
+                                                        nextRoundNumber,
+                                                      ),
+                                                    ),
+                                                    onNextEmpty: (_) =>
+                                                        _focusNextWizardField(
+                                                      nextRoundNumber,
+                                                      'tricks',
+                                                      id,
+                                                    ),
                                                   ),
                                                 ),
                                             ],
@@ -2737,6 +2762,12 @@ class _SubroundTableState extends State<_SubroundTable> {
             ? 20 + (10 * tricks[id]!)
             : -(10 * (bets[id]! - tricks[id]!).abs()),
     };
+    final rounds = widget.controller.games
+        .where((game) =>
+            game.roundId == widget.round.id && game.gameBlockId == 'wizard')
+        .toList()
+      ..sort((first, second) => first.playedAt.compareTo(second.playedAt));
+    final dealerBeforeRound = _dealerForDraft(rounds);
     await widget.controller.addGame(
       GameRecord(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -2750,6 +2781,14 @@ class _SubroundTableState extends State<_SubroundTable> {
         wizardTricks: tricks,
       ),
     );
+    if (_currentRound.dealerAdvancesOnScore && dealerBeforeRound != null) {
+      final dealerAfterRound = _nextPlayerId(dealerBeforeRound);
+      dealerAfterDraft = dealerAfterRound;
+      await widget.controller.updateGameRoundDealerOverride(
+        widget.round.id,
+        dealerAfterRound,
+      );
+    }
     setState(() {
       for (final entry in wizardBetControllers.entries
           .where((entry) => entry.key.startsWith('$roundNumber:'))) {
@@ -3182,6 +3221,20 @@ class _SubroundTableState extends State<_SubroundTable> {
     final nextId = widget.round.playerIds[nextIndex];
     FocusScope.of(context).requestFocus(calculatorFocusNodes[nextId]);
     return calculatorTargets[nextId]?.call();
+  }
+
+  _CalculatorTarget? _focusNextWizardField(
+    int roundNumber,
+    String stage,
+    String currentId,
+  ) {
+    final currentIndex = widget.round.playerIds.indexOf(currentId);
+    if (currentIndex < 0) return null;
+    final nextIndex = (currentIndex + 1) % widget.round.playerIds.length;
+    final nextId = widget.round.playerIds[nextIndex];
+    final key = '$roundNumber:$nextId:$stage';
+    FocusScope.of(context).requestFocus(calculatorFocusNodes[key]);
+    return calculatorTargets[key]?.call();
   }
 
   Future<void> _recordRoundAndFocusFirst(int roundNumber) async {

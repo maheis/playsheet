@@ -40,3 +40,6 @@
 - [x] überall die reihenfolge änderbar wie in 1+2=3
 - [x] überall die zoomfunktion inkl. den button da wie es in 1+2=3 gelöst ist
 - [ ] spracheingabe?
+- [x] wizard: enter und plus auf dem taschenrechner
+- [x] wizard: wer ist dran mit geben markieren
+
